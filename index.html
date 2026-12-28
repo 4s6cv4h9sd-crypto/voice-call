@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>他 · 语音通话</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<!-- Scripts/styles stay same-origin. connect-src allows HTTPS (and
+     localhost HTTP) because the buyer may choose their own TTS endpoint;
+     only enter endpoints you trust, since the chosen endpoint receives
+     the reply text and, if filled, its API key. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https: http://localhost:* http://127.0.0.1:*; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<script src="prepaint.js"></script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="他">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="particles" aria-hidden="true"></canvas>
+<div class="wash" aria-hidden="true">
+  <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+</div>
+
+<main class="stage">
+  <header class="topbar">
+    <div class="menu-wrap" id="menuWrap">
+      <button id="menuBtn" class="menu-btn" type="button" aria-label="更多"
+              aria-haspopup="menu" aria-expanded="false" aria-controls="topMenu">
+        <span></span><span></span><span></span>
+      </button>
+      <div id="topMenu" class="top-menu" role="menu" hidden>
+        <button id="settingsBtn" class="menu-item" type="button" role="menuitem">设置</button>
+        <button id="captionBtn" class="menu-item" type="button" role="menuitemcheckbox" aria-checked="true">
+          <span>字幕</span><span id="captionState" class="menu-state on">开</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="center">
+    <div class="orb" id="orb">
+      <span class="ripple r1"></span><span class="ripple r2"></span><span class="ripple r3"></span>
+      <span class="halo"></span>
+      <button id="avatarBtn" class="avatar" type="button" aria-label="更换头像">
+        <img id="avatarImg" alt="" hidden>
+        <span id="avatarFallback" aria-hidden="true">他</span>
+      </button>
+      <span class="presence-dot" aria-hidden="true"></span>
+    </div>
+    <h1 id="displayName">他</h1>
+    <p id="callState" class="call-state"></p>
+    <p id="caption" class="caption" aria-live="polite"></p>
+  </section>
+
+  <nav class="controls" aria-label="通话控制">
+    <button id="muteBtn" class="ctl small" type="button" hidden aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm7 8a7 7 0 0 1-14 0H3a9 9 0 0 0 8 8.94V22h2v-2.06A9 9 0 0 0 21 11h-2Z"/></svg>
+      <span>静音</span>
+    </button>
+    <button id="callBtn" class="ctl call" type="button" aria-label="拨打">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/></svg>
+    </button>
+    <button id="speakerBtn" class="ctl small" type="button" hidden aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9H4Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4ZM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z"/></svg>
+      <span>免提</span>
+    </button>
+  </nav>
+</main>
+
+<div id="retentionCard" class="retention-card" hidden role="dialog"
+     aria-label="这通电话怎么留">
+  <p class="retention-title">这通电话怎么留？</p>
+  <div class="retention-options">
+    <button type="button" class="retention-option" data-retention="summary">
+      <span>只留摘要</span><small>原话删掉，只留下这通的摘要</small>
+    </button>
+    <button type="button" class="retention-option" data-retention="full">
+      <span>留完整原话</span><small>每一句都留给他看</small>
+    </button>
+    <button type="button" class="retention-option" data-retention="none">
+      <span>不保留</span><small>这通就当没打过</small>
+    </button>
+  </div>
+</div>
+
+<div id="settingsPanel" class="panel" hidden>
+  <div class="panel-card">
+    <h2>头像、称呼、界面与记忆</h2>
+    <label>称呼 <input id="nameInput" maxlength="24" autocomplete="off"></label>
+    <div class="panel-actions">
+      <button id="changeAvatarBtn" type="button">更换头像</button>
+      <button id="removeAvatarBtn" type="button">移除头像</button>
+    </div>
+    <div class="appearance">
+      <p class="appearance-title">界面颜色</p>
+      <div class="swatches" id="themeSwatches" role="group" aria-label="主题颜色">
+        <button type="button" class="swatch" data-theme="pink" aria-pressed="true"><span class="swatch-dot"></span>粉白</button>
+        <button type="button" class="swatch" data-theme="blue" aria-pressed="false"><span class="swatch-dot"></span>雾蓝</button>
+        <button type="button" class="swatch" data-theme="mint" aria-pressed="false"><span class="swatch-dot"></span>薄荷绿</button>
+        <button type="button" class="swatch" data-theme="cream" aria-pressed="false"><span class="swatch-dot"></span>奶油黄</button>
+        <button type="button" class="swatch" data-theme="lavender" aria-pressed="false"><span class="swatch-dot"></span>薰衣草紫</button>
+        <button type="button" class="swatch" data-theme="night" aria-pressed="false"><span class="swatch-dot"></span>深海蓝</button>
+        <label class="swatch custom-swatch"><span class="swatch-dot custom-dot"></span>自定义
+          <input id="customColor" type="color" value="#d97b9d" aria-label="自定义主色">
+        </label>
+      </div>
+      <p class="appearance-title">外观模式</p>
+      <div class="swatches" id="modeOptions" role="group" aria-label="外观模式">
+        <button type="button" class="swatch" data-mode="system" aria-pressed="true">跟随系统</button>
+        <button type="button" class="swatch" data-mode="light" aria-pressed="false">浅色</button>
+        <button type="button" class="swatch" data-mode="dark" aria-pressed="false">深色</button>
+      </div>
+      <p class="appearance-title">粒子形状</p>
+      <div class="swatches" id="particleOptions" role="group" aria-label="粒子形状">
+        <button type="button" class="swatch" data-particle="ripple" aria-pressed="true">◯ 波纹</button>
+        <button type="button" class="swatch" data-particle="heart" aria-pressed="false">♥ 爱心</button>
+        <button type="button" class="swatch" data-particle="star" aria-pressed="false">★ 星星</button>
+        <button type="button" class="swatch" data-particle="petal" aria-pressed="false">❀ 花瓣</button>
+        <button type="button" class="swatch" data-particle="snow" aria-pressed="false">❄ 雪花</button>
+        <button type="button" class="swatch" data-particle="none" aria-pressed="false">关闭</button>
+      </div>
+      <p class="note">点选即预览，点「保存」后存在这台设备浏览器里。</p>
+    </div>
+    <label>人设
+      <textarea id="personaInput" rows="5" placeholder="他是谁、怎么说话、对你的称呼……"></textarea>
+    </label>
+    <label>记忆
+      <textarea id="memoryInput" rows="7" placeholder="从原 App 整理导入的记忆：重要的人、事、约定、喜好……"></textarea>
+    </label>
+    <label>听原声接口（耳朵）
+      <select id="earsProviderInput">
+        <option value="gemini">Gemini 原生音频（推荐）</option>
+        <option value="openai">自选接口（OpenAI 兼容音频）</option>
+      </select>
+    </label>
+    <div id="geminiEarsFields">
+      <label>Gemini 密钥<input id="geminiKeyInput" type="password" autocomplete="off" placeholder="Google AI Studio 创建"></label>
+      <label>Gemini 模型 <input id="geminiModelInput" autocomplete="off" placeholder="gemini-3.8-flash"></label>
+    </div>
+    <div id="customEarsFields" hidden>
+      <label>自选耳朵接口地址<input id="earsBaseUrlInput" autocomplete="off" placeholder="https://api.openai.com/v1"></label>
+      <label>自选耳朵密钥<input id="earsKeyInput" type="password" autocomplete="off" placeholder="自建无鉴权可留空"></label>
+      <label>自选耳朵模型 <input id="earsModelInput" autocomplete="off" placeholder="填支持 input_audio 的音频模型"></label>
+      <p class="note">地址填到 /v1，或直接填完整的 /chat/completions 地址。模型必须能直接理解音频输入（input_audio），普通文字模型不行；接口还必须允许浏览器跨域调用（CORS）。只填你信任的地址：你的原始语音、人设和记忆会连同这里的密钥一起发给它。不要把密钥拼进地址里。</p>
+    </div>
+    <label>发声接口（声音）
+      <select id="voiceProviderInput">
+        <option value="minimax">MiniMax 原音色</option>
+        <option value="openai">自选接口（OpenAI 兼容）</option>
+      </select>
+    </label>
+    <div id="minimaxVoiceFields">
+      <label>MiniMax 密钥<input id="minimaxKeyInput" type="password" autocomplete="off"></label>
+      <label>MiniMax voice_id <input id="voiceIdInput" autocomplete="off"></label>
+      <label>MiniMax 区域
+        <select id="minimaxRegionInput"><option value="cn">国内站</option><option value="global">国际站</option></select>
+      </label>
+    </div>
+    <div id="customVoiceFields" hidden>
+      <label>自选 TTS 接口地址<input id="ttsBaseUrlInput" autocomplete="off" placeholder="https://api.openai.com/v1"></label>
+      <label>自选 TTS 密钥<input id="ttsKeyInput" type="password" autocomplete="off" placeholder="自建无鉴权可留空"></label>
+      <label>自选 TTS 模型 <input id="ttsModelInput" autocomplete="off" placeholder="tts-1"></label>
+      <label>自选 TTS 音色 ID/名称 <input id="ttsVoiceInput" autocomplete="off"></label>
+      <label>返回音频格式
+        <select id="ttsFormatInput">
+          <option value="mp3">mp3</option><option value="wav">wav</option>
+          <option value="opus">opus</option><option value="aac">aac</option>
+          <option value="flac">flac</option>
+        </select>
+      </label>
+      <label>语速 <input id="ttsSpeedInput" type="number" min="0.25" max="4" step="0.05" autocomplete="off"></label>
+      <label>语气指令（可选）<input id="ttsInstructionsInput" autocomplete="off" placeholder="只有支持 instructions 的模型才填"></label>
+      <p class="note">地址填到 /v1，或直接填完整的 /audio/speech 地址。接口必须允许浏览器跨域调用（CORS）；只填你信任的地址：回复文本是私人对话，会连同这里的密钥一起发给它。不要把密钥拼进地址里。</p>
+    </div>
+    <p class="note">密钥保存在这台设备的浏览器里，通话时由浏览器直连你选的听原声接口与发声接口，不经过卖家服务器；但你的原始语音、人设、记忆和最近通话会发给所选听原声接口，回复文本会发给所选发声接口合成。别在别人的设备上填，也别把密钥写进网页文件或代码仓库。</p>
+    <p id="keyProtectionNote" class="note"></p>
+    <label>口令保护（可选，至少 8 位）
+      <input id="passphraseInput" type="password" autocomplete="new-password" placeholder="设置后密钥、人设、记忆、记录加密保存，每次打开输口令解锁">
+    </label>
+    <div class="panel-actions">
+      <button id="setPassphraseBtn" type="button">启用 / 更换口令保护</button>
+      <button id="removePassphraseBtn" type="button">取消口令保护</button>
+    </div>
+    <label class="note"><input id="clickSoundToggle" type="checkbox" checked> 按键音效</label>
+    <label class="note"><input id="translateToggle" type="checkbox" checked> 中文翻译字幕（他说外语时字幕下方显示中文翻译，语音仍是原文）</label>
+    <p id="syncNote" class="note"></p>
+    <div class="panel-actions">
+      <button id="downloadAllMemoryBtn" class="primary" type="button">下载全部记忆（一个文件）</button>
+    </div>
+    <div class="panel-actions">
+      <button id="downloadMemoryBtn" type="button">下载完整记忆包（JSON）</button>
+      <button id="downloadLightMemoryBtn" type="button">下载轻量记忆包</button>
+    </div>
+    <div class="panel-actions">
+      <button id="downloadTranscriptBtn" type="button">下载完整聊天记录</button>
+      <button id="importMemoryBtn" type="button">导入完整记忆包</button>
+    </div>
+    <div class="panel-actions">
+      <button id="copyAllMemoryBtn" type="button">复制全部记忆</button>
+      <button id="downloadWorldbookBtn" type="button">下载世界书条目模板</button>
+    </div>
+    <label>记录保存形式
+      <select id="exportFormatInput">
+        <option value="all">全部记忆（一个 Markdown 文件）</option>
+        <option value="full">完整记忆包（JSON，可导回本页）</option>
+        <option value="light">轻量记忆包（人设+长期记忆+摘要）</option>
+        <option value="transcript">完整聊天记录（通话原文）</option>
+      </select>
+    </label>
+    <label class="note"><input id="autoExportToggle" type="checkbox"> 挂断选完留存后，自动导出上面选的形式</label>
+    <p class="note">「全部记忆」是一个 Markdown 文件，含称呼、人设、长期记忆、通话摘要和完整通话记录，可直接上传或粘贴给其他前端读取（不含头像）；完整记忆包 JSON 含头像并可导回本页恢复；轻量记忆包是 Markdown，只含人设、长期记忆和摘要，方便上传或粘贴到其他前端作提示词；完整聊天记录是 Markdown 原文，方便归档或交给其他 AI 检索。所有导出都不包含任何 API 密钥，文件均为明文，请自己保管。导入完整记忆包会覆盖当前人设、记忆和记录，密钥不变。纯前端网页不能静默写入手机固定文件，也不能让其他前端每天自动读取手机文件；世界书模板只能规定他拿到文件后怎么读、怎么整理。</p>
+    <div class="panel-actions">
+      <button id="resetHistoryBtn" type="button">清空通话记录</button>
+    </div>
+    <div class="panel-actions">
+      <button id="saveSettingsBtn" class="primary" type="button">保存</button>
+      <button id="closeSettingsBtn" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="lockPanel" class="panel" hidden>
+  <div class="panel-card">
+    <h2>输入口令解锁</h2>
+    <p class="note">密钥、人设、记忆和通话记录已加密保存在这台设备上。输对口令才能拨打；口令只在这台设备上验证，不会发给任何人。</p>
+    <label>口令 <input id="unlockInput" type="password" autocomplete="current-password"></label>
+    <p id="lockError" class="note error"></p>
+    <div class="panel-actions">
+      <button id="unlockBtn" class="primary" type="button">解锁</button>
+      <button id="lockCloseBtn" type="button">先不解锁</button>
+    </div>
+    <div class="panel-actions">
+      <button id="forgetPassphraseBtn" type="button">忘记口令，清除加密保存的全部内容</button>
+    </div>
+  </div>
+</div>
+
+<input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+<input id="backupFile" type="file" accept="application/json,.json" hidden>
+<script src="app.js"></script>
+</body>
+</html>
